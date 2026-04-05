@@ -1,0 +1,9 @@
+{
+  "name": "Penpot AI Designer",
+  "description": "用自然语言驱动 Penpot 生成与修改图形的 AI 设计助手",
+  "code": "dist/main.js",
+  "version": 2,
+  "pluginVersion": "1.0.0",
+  "icon": "icon.svg",
+  "permissions": ["content:write", "library:read", "allow:localstorage"]
+}
