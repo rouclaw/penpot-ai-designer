@@ -1,3 +1,5 @@
+import type { BuiltinProviderPreset } from '../agents-config/types';
+
 export type ChatMessage = {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -6,6 +8,7 @@ export type ChatMessage = {
 export type AskAIOptions = {
   model: string;
   messages: ChatMessage[];
+  preset?: BuiltinProviderPreset;
   temperature?: number;
   max_tokens?: number;
   streamCallback?: (delta: string, fullText: string) => void;
@@ -28,7 +31,12 @@ export async function askAI(options: AskAIOptions): Promise<string> {
     throw makeAIError('timeoutMs 不能小于 10000', undefined, undefined, undefined);
   }
 
-  const backend = options.model.startsWith('ollama/') ? 'ollama' : 'openai';
+  const backend =
+    options.model.startsWith('ollama/')
+      ? 'ollama'
+      : options.preset === 'anthropic'
+        ? 'anthropic'
+        : 'openai';
   const messages = withSystemPrompt(options.messages);
 
   const controller = new AbortController();
@@ -36,6 +44,9 @@ export async function askAI(options: AskAIOptions): Promise<string> {
   try {
     if (backend === 'ollama') {
       return await askOllama({ ...options, messages }, controller.signal);
+    }
+    if (backend === 'anthropic') {
+      return await askAnthropic({ ...options, messages }, controller.signal);
     }
     return await askOpenAI({ ...options, messages }, controller.signal);
   } catch (err) {
@@ -97,6 +108,62 @@ async function askOpenAI(options: AskAIOptions & { messages: ChatMessage[] }, si
   return await streamAndParse({
     reader,
     decodeLine: (line) => parseOpenAILine(line),
+    onDelta: options.streamCallback,
+    onValidJson: options.onValidJson,
+    onInvalidJson: options.onInvalidJson,
+  });
+}
+
+async function askAnthropic(options: AskAIOptions & { messages: ChatMessage[] }, signal: AbortSignal) {
+  const baseURL = (options.baseURL ?? 'https://api.anthropic.com/v1').replace(/\/$/, '');
+  const url = `${baseURL}/messages`;
+  const apiKey = options.apiKey ?? '';
+  if (!apiKey) throw makeAIError('缺少 API Key', url, undefined, undefined);
+
+  const { system, messages } = splitAnthropicSystem(options.messages);
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model: options.model,
+      messages,
+      system,
+      temperature: options.temperature ?? 0.2,
+      max_tokens: options.max_tokens ?? 1024,
+      stream: true,
+    }),
+    signal,
+  }).catch((e: unknown) => {
+    const cause = e instanceof Error ? e : undefined;
+    const message = signal.aborted ? '请求超时' : '网络异常';
+    const err = makeAIError(message, url, undefined, cause, undefined);
+    options.onInvalidJson?.('', err);
+    throw err;
+  });
+
+  if (!res.ok) {
+    const text = await safeReadText(res);
+    const err = makeAIError(`HTTP ${res.status}`, url, res.status, undefined, text);
+    options.onInvalidJson?.(text, err);
+    throw err;
+  }
+
+  const body = res.body;
+  if (!body) {
+    const err = makeAIError('空响应 body', url, res.status, undefined, undefined);
+    options.onInvalidJson?.('', err);
+    throw err;
+  }
+
+  const reader = body.getReader();
+  return await streamAndParse({
+    reader,
+    decodeLine: (line) => parseAnthropicLine(line),
     onDelta: options.streamCallback,
     onValidJson: options.onValidJson,
     onInvalidJson: options.onInvalidJson,
@@ -251,6 +318,41 @@ function parseOpenAILine(lineRaw: string): DeltaDecoderResult {
   return { kind: 'delta', delta };
 }
 
+function parseAnthropicLine(lineRaw: string): DeltaDecoderResult {
+  const line = lineRaw.trim();
+  if (!line) return { kind: 'skip' };
+  if (line.startsWith('event:')) return { kind: 'skip' };
+  if (!line.startsWith('data:')) return { kind: 'skip' };
+  const payload = line.slice(5).trim();
+  if (!payload) return { kind: 'skip' };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(payload) as unknown;
+  } catch (e: unknown) {
+    throw makeAIError('Anthropic JSON 解析失败', undefined, undefined, e instanceof Error ? e : undefined, payload);
+  }
+
+  const delta = extractAnthropicDelta(parsed);
+  if (delta.kind === 'done') return { kind: 'done' };
+  if (delta.kind === 'skip') return { kind: 'skip' };
+  return { kind: 'delta', delta: delta.delta };
+}
+
+function extractAnthropicDelta(
+  parsed: unknown,
+): { kind: 'delta'; delta: string } | { kind: 'done' } | { kind: 'skip' } {
+  if (!isObject(parsed)) return { kind: 'skip' };
+  const type = parsed.type;
+  if (type === 'message_stop') return { kind: 'done' };
+  if (type !== 'content_block_delta') return { kind: 'skip' };
+  const delta = parsed.delta;
+  if (!isObject(delta) || delta.type !== 'text_delta') return { kind: 'skip' };
+  const text = delta.text;
+  if (typeof text !== 'string' || text.length === 0) return { kind: 'skip' };
+  return { kind: 'delta', delta: text };
+}
+
 function extractOpenAIDelta(parsed: unknown): string | null {
   if (!isObject(parsed)) return null;
   const choices = parsed.choices;
@@ -261,6 +363,19 @@ function extractOpenAIDelta(parsed: unknown): string | null {
   if (!isObject(delta)) return null;
   const content = delta.content;
   return typeof content === 'string' ? content : null;
+}
+
+function splitAnthropicSystem(messages: ChatMessage[]): { system: string; messages: Array<{ role: 'user' | 'assistant'; content: string }> } {
+  let system = '';
+  const out: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (const m of messages) {
+    if (m.role === 'system') {
+      system = system ? `${system}\n\n${m.content}` : m.content;
+      continue;
+    }
+    out.push({ role: m.role, content: m.content });
+  }
+  return { system, messages: out };
 }
 
 function parseOllamaLine(lineRaw: string): DeltaDecoderResult {

@@ -6,6 +6,7 @@ export function validateAgentConfig(config: AgentRuntimeConfig): {
   normalized: AgentRuntimeConfig;
 } {
   const normalized: AgentRuntimeConfig = {
+    preset: config.preset,
     baseURL: config.baseURL.trim(),
     apiKey: config.apiKey.trim(),
     model: config.model.trim(),
@@ -17,6 +18,10 @@ export function validateAgentConfig(config: AgentRuntimeConfig): {
   if (!normalized.model) errors.model = 'Model 不能为空';
 
   if (!isOllama && !normalized.apiKey) errors.apiKey = 'API Key 不能为空';
+
+  if (normalized.preset === 'custom' && !isOllama && !normalized.baseURL) {
+    errors.baseURL = 'Base URL（必填）';
+  }
 
   if (normalized.baseURL) {
     try {

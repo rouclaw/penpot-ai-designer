@@ -55,6 +55,9 @@
           style="display: none"
         >
           <div class="pad-flex pad-items-center pad-justify-end pad-mb-2">
+            <div id="config-saved-indicator" class="pad-hidden pad-text-[11px] pad-text-green-600 pad-mr-2">
+              就绪
+            </div>
             <button
               id="btn-save-config"
               type="button"
@@ -65,45 +68,96 @@
           </div>
           <div class="pad-grid pad-grid-cols-1 pad-gap-2">
           <label class="pad-block">
-            <div class="pad-mb-1 pad-text-xs pad-font-medium">Base URL</div>
+            <div class="pad-mb-1 pad-text-[11px] pad-text-slate-500">服务商</div>
+            <select
+              id="select-provider"
+              class="pad-w-full pad-h-8 pad-rounded-md pad-border pad-border-slate-300 pad-bg-white pad-px-2 pad-text-[13px] pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400"
+            >
+              <option value="anthropic">Anthropic</option>
+              <option value="openai">OpenAI</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="minimax">MiniMax</option>
+              <option value="zhipu">智谱 (Zhipu)</option>
+              <option value="kimi">Kimi (Moonshot)</option>
+              <option value="bailian">Bailian (DashScope)</option>
+              <option value="doubao">DouBao Seed</option>
+              <option value="xiaomi">Xiaomi MiMo</option>
+              <option value="modelscope">ModelScope</option>
+              <option value="stepfun">StepFun</option>
+              <option value="nvidia">NVIDIA NIM</option>
+              <option value="custom">自定义</option>
+            </select>
+          </label>
+          <label class="pad-block">
+            <div class="pad-mb-1 pad-text-[11px] pad-text-slate-500">API Key</div>
+            <div class="pad-relative">
+              <input
+                id="input-api-key"
+                class="pad-w-full pad-h-8 pad-rounded-md pad-border pad-border-slate-300 pad-bg-white pad-px-2.5 pad-pr-9 pad-text-[13px] pad-font-mono pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400"
+                type="password"
+                required
+                placeholder="sk-..."
+                autocomplete="off"
+              />
+              <button
+                id="btn-toggle-api-key"
+                type="button"
+                class="pad-absolute pad-right-2 pad-top-1/2 -pad-translate-y-1/2 pad-text-slate-500 hover:pad-text-slate-900 pad-text-[11px]"
+              >
+                显示
+              </button>
+            </div>
+            <div id="err-api-key" class="pad-mt-1 pad-hidden pad-text-[10px] pad-text-red-700"></div>
+          </label>
+          <label class="pad-block">
+            <div class="pad-mb-1 pad-text-[11px] pad-text-slate-500">模型</div>
+            <div class="pad-relative">
+              <input
+                id="input-model"
+                class="pad-w-full pad-h-8 pad-rounded-md pad-border pad-border-slate-300 pad-bg-white pad-px-2.5 pad-pr-16 pad-text-[13px] pad-font-mono pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400"
+                placeholder="model-name"
+                autocomplete="off"
+              />
+              <button
+                id="btn-model-dropdown"
+                type="button"
+                class="pad-absolute pad-right-1.5 pad-top-1/2 -pad-translate-y-1/2 pad-h-6 pad-px-1.5 pad-rounded pad-text-slate-500 hover:pad-text-slate-900 hover:pad-bg-slate-100 pad-transition-colors disabled:pad-opacity-50 pad-inline-flex pad-items-center pad-gap-1"
+                title="搜索可用模型"
+              >
+                <span id="btn-model-dropdown-loading" class="pad-hidden pad-h-3 pad-w-3 pad-animate-spin pad-rounded-full pad-border-2 pad-border-slate-500 pad-border-t-transparent"></span>
+                <span id="btn-model-dropdown-icon">搜索</span>
+              </button>
+              <div
+                id="models-dropdown"
+                class="pad-hidden pad-absolute pad-bottom-full pad-left-0 pad-right-0 pad-mb-1 pad-rounded-md pad-border pad-border-slate-200 pad-bg-white pad-shadow-md pad-z-10 pad-overflow-hidden"
+              >
+                <div class="pad-p-1.5 pad-border-b pad-border-slate-200">
+                  <input
+                    id="input-model-filter"
+                    class="pad-w-full pad-h-7 pad-rounded pad-border pad-border-slate-300 pad-bg-white pad-px-2 pad-text-[12px] pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400"
+                    placeholder="筛选模型..."
+                    autocomplete="off"
+                  />
+                </div>
+                <div id="models-dropdown-list" class="pad-max-h-48 pad-overflow-auto"></div>
+              </div>
+            </div>
+            <div id="err-model" class="pad-mt-1 pad-hidden pad-text-[10px] pad-text-red-700"></div>
+          </label>
+          <label class="pad-block">
+            <div id="label-base-url" class="pad-mb-1 pad-text-[11px] pad-text-slate-500">Base URL</div>
             <input
               id="input-base-url"
-              class="pad-w-full pad-rounded-md pad-border pad-border-slate-300 pad-bg-white pad-px-3 pad-py-2 pad-text-sm pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400"
+              class="pad-w-full pad-h-8 pad-rounded-md pad-border pad-border-slate-300 pad-bg-white pad-px-2.5 pad-text-[13px] pad-font-mono pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400 disabled:pad-opacity-50"
               type="url"
               required
-              placeholder="https://api.openai.com/v1"
+              placeholder="https://api.example.com/v1"
               autocomplete="off"
               inputmode="url"
             />
-            <div id="err-base-url" class="pad-mt-1 pad-hidden pad-text-xs pad-text-red-700"></div>
-          </label>
-          <label class="pad-block">
-            <div class="pad-mb-1 pad-text-xs pad-font-medium">API Key</div>
-            <input
-              id="input-api-key"
-              class="pad-w-full pad-rounded-md pad-border pad-border-slate-300 pad-bg-white pad-px-3 pad-py-2 pad-text-sm pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400"
-              type="password"
-              required
-              placeholder="不会在日志中输出"
-              autocomplete="off"
-            />
-            <div id="err-api-key" class="pad-mt-1 pad-hidden pad-text-xs pad-text-red-700"></div>
-          </label>
-          <label class="pad-block">
-            <div class="pad-mb-1 pad-text-xs pad-font-medium">Model</div>
-            <input
-              id="input-model"
-              class="pad-w-full pad-rounded-md pad-border pad-border-slate-300 pad-bg-white pad-px-3 pad-py-2 pad-text-sm pad-outline-none pad-ring-offset-2 focus:pad-ring-2 focus:pad-ring-slate-400"
-              list="model-options"
-              placeholder="gpt-4"
-              autocomplete="off"
-            />
-            <datalist id="model-options">
-              <option value="gpt-3.5-turbo"></option>
-              <option value="gpt-4"></option>
-              <option value="gpt-4o-mini"></option>
-              <option value="gpt-4.1-mini"></option>
-            </datalist>
+            <div id="err-base-url" class="pad-mt-1 pad-hidden pad-text-[10px] pad-text-red-700"></div>
           </label>
           <div class="pad-grid pad-grid-cols-3 pad-gap-2">
             <label class="pad-block">
